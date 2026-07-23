@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSINT 情報中台 (Intelligence Hub) - OSINT 2026</title>
+  <meta name="description" content="OSINT 2026 黑客松情報中台：自動實體抽取、TLP評級管理、情報圖譜視覺化與開發者數據提取套件。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,600;0,14..32,700;1,14..32,400&display=swap" rel="stylesheet">
+  <style>
+    /* ===== Base Reset & Design Tokens ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep:    #060a12;
+      --bg-panel:   #0d1524;
+      --bg-card:    #111827;
+      --bg-input:   #0f1929;
+      --border:     #1e2d42;
+      --border-hi:  #2e4060;
+      --text-prim:  #e2e8f0;
+      --text-muted: #64748b;
+      --text-dim:   #374151;
+      --cyan:       #06b6d4;
+      --cyan-dim:   #0e4d60;
+      --cyan-glow:  rgba(6,182,212,.18);
+      --purple:     #a855f7;
+      --purple-dim: #3b1f6b;
+      --emerald:    #10b981;
+      --emerald-dim:#0a3d2b;
+      --amber:      #f59e0b;
+      --amber-dim:  #4a2e05;
+      --rose:       #f43f5e;
+      --rose-dim:   #4b0f21;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg-deep);
+      color: var(--text-prim);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-panel); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+    /* ===== Layout ===== */
+    #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ===== Navbar ===== */
+    #navbar {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(6,10,18,.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: var(--cyan-dim); border: 1px solid var(--cyan);
+      border-radius: 8px; display: grid; place-items: center;
+      box-shadow: 0 0 16px var(--cyan-glow);
+    }
+    .logo-icon svg { width: 18px; height: 18px; color: var(--cyan); }
+    .logo-title { font-family: 'Fira Code', monospace; font-weight: 700; font-size: 16px; letter-spacing: .06em; }
+    .logo-title span { color: var(--cyan); }
+    .logo-sub { font-size: 11px; color: var(--text-muted); }
+    .online-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: 'Fira Code', monospace; font-size: 10px;
+      background: #0a2b1a; border: 1px solid #155f35; color: var(--emerald);
+      padding: 2px 8px; border-radius: 12px;
+    }
+    .online-badge::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--emerald); animation: ping 1.2s infinite;
+    }
+    @keyframes ping { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+
+    /* ===== Tab Nav ===== */
+    .tab-bar {
+      display: flex; align-items: center; gap: 4px;
+      background: var(--bg-panel); padding: 4px; border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer;
+      font-family: 'Fira Code', monospace; font-size: 12px;
+      color: var(--text-muted); background: transparent; transition: all .15s;
+    }
+    .tab-btn:hover { color: var(--text-prim); }
+    .tab-btn.active {
+      background: var(--cyan-dim); color: var(--cyan);
+      border: 1px solid rgba(6,182,212,.4); font-weight: 700;
+      box-shadow: 0 0 12px var(--cyan-glow);
+    }
+    .tab-btn.active-purple {
+      background: var(--purple-dim); color: var(--purple);
+      border: 1px solid rgba(168,85,247,.4); font-weight: 700;
+    }
+    .badge-count {
+      background: var(--bg-card); color: var(--text-muted);
+      font-size: 10px; padding: 1px 6px; border-radius: 8px;
+    }
+    .api-status {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px;
+      font-family: 'Fira Code', monospace; font-size: 11px; color: var(--text-muted);
+      cursor: pointer; transition: border-color .15s;
+    }
+    .api-status:hover { border-color: var(--cyan); }
+    .api-status .api-url { color: var(--emerald); font-weight: 700; }
+    .api-status .api-offline { color: var(--rose); }
+
+    /* ===== Main ===== */
+    main { flex: 1; max-width: 1280px; width: 100%; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+    /* ===== Stats Bar ===== */
+    .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .stat-card {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      padding: 16px; border-radius: 12px; display: flex; align-items: center; gap: 14px;
+      transition: border-color .15s;
+    }
+    .stat-card:hover { border-color: var(--border-hi); }
+    .stat-card.clickable { cursor: pointer; }
+    .stat-card.clickable:hover { border-color: var(--purple); }
+    .stat-icon {
+      width: 42px; height: 42px; border-radius: 10px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .stat-icon svg { width: 20px; height: 20px; }
+    .stat-label { font-size: 11px; color: var(--text-muted); font-family: 'Fira Code', monospace; }
+    .stat-value { font-size: 17px; font-weight: 700; }
+
+    /* ===== Panel ===== */
+    .panel {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px; box-shadow: 0 4px 30px rgba(0,0,0,.35);
+    }
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .panel-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+    .panel-title svg { width: 16px; height: 16px; color: var(--cyan); }
+
+    /* ===== Extractor ===== */
+    .extractor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 768px) { .extractor-grid { grid-template-columns: 1fr; } }
+
+    .input-section { display: flex; flex-direction: column; gap: 12px; }
+    .section-label { font-family: 'Fira Code', monospace; font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px; }
+    .section-label svg { width: 14px; height: 14px; color: var(--cyan); }
+
+    #intel-textarea {
+      width: 100%; height: 300px;
+      background: var(--bg-input); border: 1px solid var(--border);
+      color: var(--text-prim); border-radius: 10px; padding: 14px;
+      font-family: 'Fira Code', monospace; font-size: 12px; line-height: 1.7;
+      resize: vertical; outline: none; transition: border-color .15s;
+    }
+    #intel-textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan-glow); }
+
+    .btn-row { display: flex; gap: 10px; }
+    .btn-primary {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer;
+      background: linear-gradient(135deg, #0891b2, #2563eb);
+      color: #000; font-weight: 800; font-size: 12px; font-family: 'Fira Code', monospace;
+      transition: all .15s; box-shadow: 0 4px 20px rgba(8,145,178,.3);
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(8,145,178,.45); }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-secondary {
+      padding: 10px 14px; background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-muted); border-radius: 8px; cursor: pointer; font-size: 12px;
+      transition: all .15s;
+    }
+    .btn-secondary:hover { background: var(--border); color: var(--text-prim); }
+
+    /* ===== TLP Selector ===== */
+    .tlp-bar {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--bg-card); padding: 6px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .tlp-label { font-size: 11px; color: var(--text-muted); font-family: 'Fira Code', monospace; padding: 0 6px; }
+    .tlp-btn {
+      padding: 5px 10px; border-radius: 5px; border: none; cursor: pointer;
+      font-size: 11px; font-family: 'Fira Code', monospace; font-weight: 700;
+      background: transparent; color: var(--text-muted); transition: all .15s;
+    }
+    .tlp-btn:hover { color: var(--text-prim); }
+    .tlp-white.active { background: #e2e8f0; color: #0f172a; }
+    .tlp-green.active { background: rgba(16,185,129,.15); color: var(--emerald); border: 1px solid rgba(16,185,129,.4); }
+    .tlp-amber.active { background: rgba(245,158,11,.15); color: var(--amber); border: 1px solid rgba(245,158,11,.4); }
+    .tlp-red.active { background: rgba(244,63,94,.15); color: var(--rose); border: 1px solid rgba(244,63,94,.4); animation: pulse .9s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.7} }
+
+    /* ===== Entity Badges Panel ===== */
+    .badge-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .badge-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .badge-actions { display: flex; align-items: center; gap: 8px; }
+    .btn-sm {
+      display: flex; align-items: center; gap: 4px;
+      padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer;
+      font-size: 11px; font-family: 'Fira Code', monospace; transition: all .15s;
+    }
+    .btn-copy-all {
+      background: var(--cyan-dim); color: var(--cyan);
+      border: 1px solid rgba(6,182,212,.35);
+    }
+    .btn-copy-all:hover { background: rgba(6,182,212,.25); }
+    .btn-json {
+      background: var(--bg-panel); color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .btn-json:hover { color: var(--text-prim); }
+    .btn-sm svg { width: 12px; height: 12px; }
+
+    .badges-container { display: flex; flex-wrap: wrap; gap: 8px; min-height: 200px; max-height: 320px; overflow-y: auto; }
+    .empty-state { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-muted); padding: 40px 20px; }
+    .empty-state svg { width: 36px; height: 36px; opacity: .4; }
+    .empty-state p { font-size: 12px; }
+
+    .entity-badge {
+      display: inline-flex; align-items: center; gap: 0; padding: 5px 10px;
+      border-radius: 6px; border: 1px solid; font-family: 'Fira Code', monospace;
+      font-size: 11px; transition: all .15s; user-select: none;
+    }
+    .entity-badge:hover { transform: translateY(-1px); }
+    .entity-badge .badge-icon { width: 12px; height: 12px; margin-right: 6px; flex-shrink: 0; }
+    .entity-badge .badge-val { cursor: pointer; }
+    .entity-badge .badge-val:hover { text-decoration: underline; }
+    .entity-badge .badge-type-tag {
+      font-size: 9px; background: rgba(0,0,0,.3); border-radius: 3px;
+      padding: 1px 5px; margin-left: 6px; opacity: .8;
+    }
+    .badge-action-group { display: flex; align-items: center; gap: 3px; margin-left: 6px; padding-left: 6px; border-left: 1px solid rgba(255,255,255,.1); }
+    .badge-icon-btn { background: none; border: none; cursor: pointer; padding: 2px; border-radius: 3px; display: flex; align-items: center; opacity: .6; transition: all .15s; }
+    .badge-icon-btn:hover { opacity: 1; }
+    .badge-icon-btn svg { width: 11px; height: 11px; }
+
+    .badge-ip    { background: rgba(6,182,212,.1);  color: #22d3ee; border-color: rgba(6,182,212,.35); }
+    .badge-email { background: rgba(168,85,247,.1); color: #c084fc; border-color: rgba(168,85,247,.35); }
+    .badge-domain{ background: rgba(16,185,129,.1); color: #34d399; border-color: rgba(16,185,129,.35); }
+    .badge-url   { background: rgba(245,158,11,.1); color: #fbbf24; border-color: rgba(245,158,11,.35); }
+    .badge-crypto{ background: rgba(244,63,94,.1);  color: #fb7185; border-color: rgba(244,63,94,.35); }
+    .badge-default{ background: rgba(100,116,139,.1); color: #94a3b8; border-color: rgba(100,116,139,.35); }
+
+    /* ===== Inline Edit ===== */
+    .badge-edit-input {
+      background: var(--bg-panel); border: 1px solid var(--cyan);
+      color: var(--text-prim); font-family: 'Fira Code', monospace;
+      font-size: 11px; padding: 1px 4px; border-radius: 3px; width: 140px; outline: none;
+    }
+
+    /* ===== Toast ===== */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      background: var(--cyan-dim); border: 1px solid rgba(6,182,212,.6);
+      color: #67e8f9; padding: 10px 18px; border-radius: 10px;
+      font-family: 'Fira Code', monospace; font-size: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+      transform: translateY(80px); opacity: 0;
+      transition: all .25s cubic-bezier(.34,1.56,.64,1);
+      pointer-events: none;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ===== Data Grid ===== */
+    .grid-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .search-box {
+      position: relative; flex: 1; min-width: 180px;
+    }
+    .search-box svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--text-muted); }
+    .search-input {
+      width: 100%; padding: 7px 12px 7px 30px; background: var(--bg-input);
+      border: 1px solid var(--border); border-radius: 7px; color: var(--text-prim);
+      font-size: 12px; font-family: 'Fira Code', monospace; outline: none; transition: border-color .15s;
+    }
+    .search-input:focus { border-color: var(--cyan); }
+    .select-filter {
+      padding: 7px 10px; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 7px; color: var(--text-prim); font-size: 12px;
+      font-family: 'Fira Code', monospace; outline: none; cursor: pointer;
+    }
+    .btn-export-csv {
+      display: flex; align-items: center; gap: 5px;
+      padding: 7px 13px; background: var(--cyan-dim); color: var(--cyan);
+      border: 1px solid rgba(6,182,212,.35); border-radius: 7px;
+      cursor: pointer; font-size: 11px; font-family: 'Fira Code', monospace; transition: all .15s;
+    }
+    .btn-export-csv:hover { background: rgba(6,182,212,.2); }
+    .btn-export-csv svg { width: 13px; height: 13px; }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .data-table thead th {
+      background: var(--bg-card); color: var(--text-muted);
+      font-family: 'Fira Code', monospace; font-size: 11px; padding: 10px 12px;
+      text-align: left; border-bottom: 1px solid var(--border);
+    }
+    .data-table tbody tr { border-bottom: 1px solid rgba(30,45,66,.5); transition: background .1s; }
+    .data-table tbody tr:hover { background: rgba(255,255,255,.02); }
+    .data-table tbody td { padding: 9px 12px; }
+    .td-value { font-family: 'Fira Code', monospace; color: var(--cyan); font-weight: 600; }
+    .type-pill {
+      display: inline-block; padding: 2px 7px; border-radius: 4px;
+      font-size: 10px; font-family: 'Fira Code', monospace;
+      background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .td-actions { text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+    .icon-btn {
+      width: 26px; height: 26px; display: grid; place-items: center; border-radius: 5px;
+      background: none; border: none; cursor: pointer; color: var(--text-muted);
+      transition: all .15s;
+    }
+    .icon-btn:hover { background: var(--bg-input); color: var(--text-prim); }
+    .icon-btn.danger:hover { color: var(--rose); }
+    .icon-btn.success:hover { color: var(--emerald); }
+    .icon-btn svg { width: 13px; height: 13px; }
+    .conf-bar { display: flex; align-items: center; gap: 6px; }
+    .conf-val { color: var(--emerald); font-weight: 600; font-family: 'Fira Code', monospace; }
+    .tlp-pill {
+      font-size: 10px; font-family: 'Fira Code', monospace; padding: 2px 8px; border-radius: 4px;
+      background: rgba(16,185,129,.1); color: var(--emerald); border: 1px solid rgba(16,185,129,.3);
+    }
+    .td-edit-input {
+      background: var(--bg-input); border: 1px solid var(--cyan); color: var(--cyan);
+      font-family: 'Fira Code', monospace; font-size: 12px; padding: 3px 6px;
+      border-radius: 4px; width: 100%; outline: none;
+    }
+
+    /* ===== Knowledge Graph ===== */
+    #graph-canvas { width: 100%; border-radius: 10px; cursor: pointer; display: block; }
+    .graph-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 4px 10px; border: 1px solid var(--border); border-radius: 5px;
+      background: var(--bg-card); color: var(--text-muted);
+      font-size: 11px; font-family: 'Fira Code', monospace; cursor: pointer; transition: all .15s;
+    }
+    .filter-btn:hover { color: var(--text-prim); }
+    .filter-btn.active { background: var(--cyan-dim); color: var(--cyan); border-color: rgba(6,182,212,.4); font-weight: 700; }
+    #node-detail {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(13,21,36,.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(6,182,212,.4); border-radius: 10px;
+      padding: 14px; width: 240px; font-size: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.4); display: none;
+    }
+    #node-detail.show { display: block; }
+    #node-detail-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px; }
+    #node-detail-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px; }
+    #node-detail-close:hover { color: var(--text-prim); }
+    .detail-val { background: var(--bg-input); border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; font-family: 'Fira Code', monospace; font-size: 11px; word-break: break-all; margin-bottom: 8px; color: var(--text-prim); }
+    .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px; }
+    .detail-meta-item { color: var(--text-muted); }
+    .detail-meta-item span { color: var(--text-prim); font-weight: 600; }
+    .graph-wrap { position: relative; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+
+    /* ===== Dev Tools Panel ===== */
+    .dev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+    .dev-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; display: flex; flex-direction: column;
+      align-items: center; gap: 6px; cursor: pointer; transition: all .15s;
+    }
+    .dev-card:hover { transform: translateY(-2px); }
+    .dev-card .dev-count { font-size: 20px; font-weight: 800; }
+    .dev-card .dev-label { font-size: 11px; font-family: 'Fira Code', monospace; color: var(--text-muted); text-align: center; }
+    .dev-card.cyan-card:hover  { border-color: var(--cyan); background: rgba(6,182,212,.06); }
+    .dev-card.purple-card:hover{ border-color: var(--purple); background: rgba(168,85,247,.06); }
+    .dev-card.emerald-card:hover { border-color: var(--emerald); background: rgba(16,185,129,.06); }
+    .dev-card.amber-card:hover { border-color: var(--amber); background: rgba(245,158,11,.06); }
+    .dev-card.rose-card:hover { border-color: var(--rose); background: rgba(244,63,94,.06); }
+    .dev-card.blue-card:hover { border-color: #60a5fa; background: rgba(96,165,250,.06); }
+
+    .snippet-tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+    .snippet-tab {
+      padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--text-muted);
+      font-size: 11px; font-family: 'Fira Code', monospace; cursor: pointer; transition: all .15s;
+    }
+    .snippet-tab:hover { color: var(--text-prim); }
+    .snippet-tab.active { background: var(--cyan-dim); color: var(--cyan); border-color: rgba(6,182,212,.4); font-weight: 700; }
+    .code-block-wrap { position: relative; }
+    .code-block {
+      background: #050810; border: 1px solid var(--border); border-radius: 8px;
+      padding: 16px; font-family: 'Fira Code', monospace; font-size: 11.5px;
+      color: #9dd9e8; line-height: 1.75; overflow-x: auto;
+      white-space: pre;
+    }
+    .copy-code-btn {
+      position: absolute; top: 10px; right: 10px;
+      display: flex; align-items: center; gap: 5px;
+      padding: 5px 10px; background: var(--cyan-dim); color: var(--cyan);
+      border: 1px solid rgba(6,182,212,.4); border-radius: 6px;
+      cursor: pointer; font-size: 11px; font-family: 'Fira Code', monospace; transition: all .15s;
+    }
+    .copy-code-btn:hover { background: rgba(6,182,212,.2); }
+    .copy-code-btn svg { width: 12px; height: 12px; }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border); background: rgba(6,10,18,.7);
+      padding: 14px 24px; text-align: center;
+      font-family: 'Fira Code', monospace; font-size: 11px; color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ====== NAVBAR ====== -->
+  <nav id="navbar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="logo-title">OSINT<span>HUB</span></span>
+          <span class="online-badge">SYSTEM ONLINE</span>
+        </div>
+        <p class="logo-sub">OSINT 2026 黑客松情報中台 Web App</p>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-extractor" onclick="switchTab('extractor')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        實體抽取
+      </button>
+      <button class="tab-btn" id="tab-graph" onclick="switchTab('graph')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        情報圖譜
+      </button>
+      <button class="tab-btn" id="tab-grid" onclick="switchTab('grid')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        整理網格 <span class="badge-count" id="nav-count">5</span>
+      </button>
+      <button class="tab-btn active-purple" id="tab-devtools" onclick="switchTab('devtools')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#a855f7"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        👨‍💻 開發者提取套件
+      </button>
+    </div>
+
+    <div class="api-status" onclick="openApiDocs()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+      FastAPI: <span class="api-url" id="api-url-label">http://localhost:8000</span>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+    </div>
+  </nav>
+
+  <!-- ====== MAIN ====== -->
+  <main>
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.25)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div>
+          <div class="stat-label">已識別實體總數</div>
+          <div class="stat-value" id="stat-total">0 Nodes</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.25)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div>
+          <div class="stat-label">預估情報關聯數</div>
+          <div class="stat-value" id="stat-edges">0 Edges</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div>
+          <div class="stat-label">情報等級 (TLP Level)</div>
+          <div class="stat-value" id="stat-tlp" style="color:#10b981;font-size:14px">TLP:GREEN</div>
+        </div>
+      </div>
+      <div class="stat-card clickable" onclick="switchTab('devtools')">
+        <div class="stat-icon" style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.25)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        </div>
+        <div>
+          <div class="stat-label">寫程式組員提取專區</div>
+          <div class="stat-value" style="font-size:11px;color:#a855f7;text-decoration:underline;">開啟開發者套件 ➜</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== EXTRACTOR VIEW ====== -->
+    <div id="view-extractor" class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          OSINT 情報自動提取中台
+          <span style="font-size:10px;padding:2px 8px;background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(6,182,212,.35);border-radius:12px;">v1.1 Developer Edition</span>
+        </div>
+        <div class="tlp-bar">
+          <span class="tlp-label">TLP 評級:</span>
+          <button class="tlp-btn tlp-white" onclick="setTLP('TLP:WHITE',this)">WHITE</button>
+          <button class="tlp-btn tlp-green active" onclick="setTLP('TLP:GREEN',this)">GREEN</button>
+          <button class="tlp-btn tlp-amber" onclick="setTLP('TLP:AMBER',this)">AMBER</button>
+          <button class="tlp-btn tlp-red" onclick="setTLP('TLP:RED',this)">RED</button>
+        </div>
+      </div>
+
+      <div class="extractor-grid">
+        <!-- Input -->
+        <div class="input-section">
+          <div class="section-label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            原始情報資料輸入 (CSV / TXT / JSON / 日誌)
+            <span id="char-count" style="margin-left:auto;font-size:10px;color:var(--text-muted);">0 字元</span>
+          </div>
+          <textarea id="intel-textarea" placeholder="請在此貼上 OSINT 情報文本、威脅日誌或爬取內容...
+
+範例：
+Target IP: 192.168.1.105
+C2 Domain: malicious-command.xyz
+Email: threat_actor@darknet-group.org
+BTC Wallet: 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa
+URL: https://exfil-node9.tech/api/v1/gate" oninput="updateCharCount()"></textarea>
+          <div class="btn-row">
+            <button class="btn-primary" id="extract-btn" onclick="extractEntities()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              立即自動提取實體
+            </button>
+            <button class="btn-secondary" onclick="document.getElementById('intel-textarea').value='';updateCharCount()">清空</button>
+          </div>
+        </div>
+
+        <!-- Badges Panel -->
+        <div class="badge-panel">
+          <div class="badge-header">
+            <div class="panel-title" style="font-size:12px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              實體提取結果
+              <span style="font-size:10px;padding:1px 7px;background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(6,182,212,.35);border-radius:12px;" id="badge-count">0</span>
+            </div>
+            <div class="badge-actions">
+              <button class="btn-sm btn-copy-all" id="copy-all-btn" onclick="copyAllEntities()" style="display:none">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                一鍵複製全部
+              </button>
+              <button class="btn-sm btn-json" id="export-btn" onclick="exportJSON()" style="display:none">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                JSON
+              </button>
+            </div>
+          </div>
+          <div class="badges-container" id="badges-container">
+            <div class="empty-state">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <p>尚無提取的實體</p>
+              <p style="font-size:11px;color:var(--text-dim)">請在左側輸入文字並點擊「自動提取」</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== GRAPH VIEW ====== -->
+    <div id="view-graph" class="panel" style="display:none">
+      <div class="panel-header">
+        <div class="panel-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          OSINT 情報網絡圖譜 (Knowledge Graph)
+          <span style="font-size:10px;padding:1px 7px;background:var(--bg-card);color:var(--text-muted);border:1px solid var(--border);border-radius:12px;" id="node-count-label">0 節點</span>
+        </div>
+        <div class="graph-controls">
+          <span style="font-size:11px;color:var(--text-muted);font-family:'Fira Code',monospace;">篩選:</span>
+          <button class="filter-btn active" onclick="setGraphFilter('ALL',this)">ALL</button>
+          <button class="filter-btn" onclick="setGraphFilter('IP',this)">IP</button>
+          <button class="filter-btn" onclick="setGraphFilter('EMAIL',this)">EMAIL</button>
+          <button class="filter-btn" onclick="setGraphFilter('DOMAIN',this)">DOMAIN</button>
+          <button class="filter-btn" onclick="setGraphFilter('URL',this)">URL</button>
+          <button class="filter-btn" onclick="setGraphFilter('CRYPTO_WALLET',this)">CRYPTO</button>
+        </div>
+      </div>
+      <div class="graph-wrap">
+        <canvas id="graph-canvas" height="440"></canvas>
+        <div id="node-detail">
+          <div id="node-detail-header">
+            <span style="color:var(--cyan);font-family:'Fira Code',monospace;font-size:11px;display:flex;align-items:center;gap:6px;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              節點情報詳情
+            </span>
+            <button id="node-detail-close" onclick="closeNodeDetail()">✕</button>
+          </div>
+          <div class="detail-val" id="detail-val">—</div>
+          <div class="detail-meta">
+            <div class="detail-meta-item">類型: <span id="detail-type">—</span></div>
+            <div class="detail-meta-item">出現次數: <span id="detail-count" style="color:var(--cyan)">—</span></div>
+            <div class="detail-meta-item">可信度: <span id="detail-conf" style="color:var(--emerald)">—</span></div>
+            <div class="detail-meta-item">關聯: <span id="detail-rels" style="color:#a855f7">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== GRID VIEW ====== -->
+    <div id="view-grid" class="panel" style="display:none">
+      <div class="panel-header">
+        <div class="panel-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          情報資料整理網格 (Data Curation Grid)
+          <span style="font-size:10px;padding:1px 7px;background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(6,182,212,.35);border-radius:12px;" id="grid-count-label">0</span>
+        </div>
+        <div class="grid-controls">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="search-input" id="grid-search" placeholder="搜尋實體數值..." oninput="renderGrid()">
+          </div>
+          <select class="select-filter" id="grid-type-filter" onchange="renderGrid()">
+            <option value="ALL">所有實體類型</option>
+            <option value="IP">IPv4 位址</option>
+            <option value="EMAIL">Email 郵件</option>
+            <option value="DOMAIN">Domain 網域</option>
+            <option value="URL">URL 網址</option>
+            <option value="CRYPTO_WALLET">Crypto 錢包</option>
+          </select>
+          <button class="btn-export-csv" onclick="exportCSV()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            匯出 CSV
+          </button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>實體特徵數值 (Entity Value)</th>
+              <th>實體類型</th>
+              <th>出現次數</th>
+              <th>可信度</th>
+              <th>TLP 評級</th>
+              <th style="text-align:right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="grid-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ====== DEV TOOLS VIEW ====== -->
+    <div id="view-devtools" class="panel" style="display:none">
+      <div class="panel-header">
+        <div class="panel-title" style="font-size:14px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" style="width:18px;height:18px;"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          👨‍💻 開發者數據提取與程式碼協同專區 (Developer Extract Suite)
+        </div>
+        <div style="background:var(--bg-card);border:1px solid var(--border);padding:5px 12px;border-radius:8px;font-family:'Fira Code',monospace;font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          目前可提取實體: <span style="color:var(--cyan);font-weight:700;" id="dev-entity-count">0</span>個
+        </div>
+      </div>
+
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:18px;">
+        專為寫程式的組員設計：支援一鍵複製特徵列表、Python/JS 代碼片段與 JSON/STIX 匯出。
+      </p>
+
+      <!-- Batch Copy Cards -->
+      <h3 style="font-family:'Fira Code',monospace;font-size:12px;color:#94a3b8;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        一鍵分類批量複製 (Batch Copy Lists)
+      </h3>
+      <div class="dev-grid" style="margin-bottom:24px;">
+        <div class="dev-card cyan-card" onclick="devCopyByType('IP')">
+          <div class="dev-count" style="color:#22d3ee" id="dev-ip-count">0</div>
+          <div class="dev-label">複製 IP 列表<br>(一行一個)</div>
+        </div>
+        <div class="dev-card purple-card" onclick="devCopyByType('EMAIL')">
+          <div class="dev-count" style="color:#c084fc" id="dev-email-count">0</div>
+          <div class="dev-label">複製 Email 列表</div>
+        </div>
+        <div class="dev-card emerald-card" onclick="devCopyByType('DOMAIN')">
+          <div class="dev-count" style="color:#34d399" id="dev-domain-count">0</div>
+          <div class="dev-label">複製 Domain 列表</div>
+        </div>
+        <div class="dev-card amber-card" onclick="devCopyByType('URL')">
+          <div class="dev-count" style="color:#fbbf24" id="dev-url-count">0</div>
+          <div class="dev-label">複製 URL 列表</div>
+        </div>
+        <div class="dev-card rose-card" onclick="devCopyByType('CRYPTO_WALLET')">
+          <div class="dev-count" style="color:#fb7185" id="dev-crypto-count">0</div>
+          <div class="dev-label">複製 BTC 錢包</div>
+        </div>
+        <div class="dev-card blue-card" onclick="devCopyPythonDict()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="1.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <div class="dev-label" style="color:#60a5fa">複製 Python 字典</div>
+        </div>
+      </div>
+
+      <!-- Code Snippets -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            寫程式組員專用：API 串接代碼模板 (Code Snippets)
+          </div>
+        </div>
+        <div class="snippet-tabs">
+          <button class="snippet-tab active" id="snip-python" onclick="setSnippet('python',this)">Python (requests)</button>
+          <button class="snippet-tab" id="snip-js" onclick="setSnippet('js',this)">JavaScript (fetch)</button>
+          <button class="snippet-tab" id="snip-curl" onclick="setSnippet('curl',this)">cURL Command</button>
+          <button class="snippet-tab" id="snip-stix" onclick="setSnippet('stix',this)">STIX 2.1 Threat Feed</button>
+        </div>
+        <div class="code-block-wrap">
+          <pre class="code-block" id="snippet-content"></pre>
+          <button class="copy-code-btn" onclick="copySnippet()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            複製此代碼
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    OSINT 2026 Hackathon MVP - 情報中台 Web 系統 | Built with React + FastAPI + Tailwind CSS
+  </footer>
+</div>
+
+<!-- ====== TOAST ====== -->
+<div id="toast"></div>
+
+<script>
+// =====================================================================
+// STATE
+// =====================================================================
+let entities = [
+  { id:'1', value:'192.168.1.105',                     entity_type:'IP',            confidence:1.00, count:3 },
+  { id:'2', value:'malicious-command.xyz',              entity_type:'DOMAIN',        confidence:1.00, count:2 },
+  { id:'3', value:'threat_actor@darknet-group.org',     entity_type:'EMAIL',         confidence:1.00, count:1 },
+  { id:'4', value:'1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa',entity_type:'CRYPTO_WALLET', confidence:0.98, count:1 },
+  { id:'5', value:'https://exfil-node9.tech/gate.php',  entity_type:'URL',           confidence:1.00, count:2 }
+];
+
+let currentTLP    = 'TLP:GREEN';
+let currentTab    = 'extractor';
+let graphFilter   = 'ALL';
+let currentSnippet= 'python';
+let graphNodes    = [];
+let animationId   = null;
+let selectedNode  = null;
+let editingRowId  = null;
+
+const API_BASE = 'http://localhost:8000';
+
+// =====================================================================
+// UTILS
+// =====================================================================
+function uid() { return Math.random().toString(36).slice(2,9); }
+
+function showToast(msg, duration=2400) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), duration);
+}
+
+function copyText(text, label) {
+  navigator.clipboard.writeText(text).then(()=>showToast(`📋 已複製 ${label}`));
+}
+
+function updateStats() {
+  const n = entities.length;
+  document.getElementById('stat-total').textContent = `${n} Nodes`;
+  document.getElementById('stat-edges').textContent = `${Math.max(0,n*(n-1)/2)} Edges`;
+  document.getElementById('stat-tlp').textContent = currentTLP;
+  document.getElementById('stat-tlp').style.color = {
+    'TLP:WHITE':'#e2e8f0','TLP:GREEN':'#10b981','TLP:AMBER':'#f59e0b','TLP:RED':'#f43f5e'
+  }[currentTLP] || '#10b981';
+  document.getElementById('nav-count').textContent = n;
+  document.getElementById('badge-count').textContent = n;
+  document.getElementById('dev-entity-count').textContent = n;
+  updateDevCounts();
+  updateSnippetContent();
+}
+
+// =====================================================================
+// TAB SWITCHING
+// =====================================================================
+function switchTab(tab) {
+  ['extractor','graph','grid','devtools'].forEach(t=>{
+    document.getElementById(`view-${t}`).style.display = 'none';
+    const btn = document.getElementById(`tab-${t}`);
+    if (btn) {
+      btn.classList.remove('active');
+      btn.classList.remove('active-purple');
+    }
+  });
+
+  currentTab = tab;
+  document.getElementById(`view-${tab}`).style.display = '';
+  const activeBtn = document.getElementById(`tab-${tab}`);
+  if (activeBtn) {
+    activeBtn.classList.add(tab === 'devtools' ? 'active-purple' : 'active');
+  }
+
+  if (tab === 'graph') { initGraphNodes(); requestAnimationFrame(renderGraph); }
+  if (tab === 'grid')  { renderGrid(); }
+  if (tab === 'devtools') { updateDevCounts(); updateSnippetContent(); }
+}
+
+// =====================================================================
+// TLP
+// =====================================================================
+function setTLP(level, btn) {
+  currentTLP = level;
+  document.querySelectorAll('.tlp-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  updateStats();
+}
+
+// =====================================================================
+// ENTITY EXTRACTION (Regex Engine)
+// =====================================================================
+const PATTERNS = [
+  { type:'IP',            re:/\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g },
+  { type:'EMAIL',         re:/\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b/g },
+  { type:'URL',           re:/https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}(?:[-a-zA-Z0-9()@:%_+.~#?&/=]*)/g },
+  { type:'DOMAIN',        re:/\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+(?:com|org|net|gov|edu|io|co|cc|info|biz|me|tw|cn|ru|uk|de|jp|us|xyz|tech)\b/g },
+  { type:'CRYPTO_WALLET', re:/\b(?:[13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[qpzry9x8gf25el34a23hk5j4ndlu706d45w6s2e]{38,59})\b/g }
+];
+
+function extractEntities() {
+  const text = document.getElementById('intel-textarea').value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('extract-btn');
+  btn.disabled = true;
+  btn.textContent = '🔍 正則解析中...';
+
+  setTimeout(()=>{
+    const found = new Map();
+    PATTERNS.forEach(({type, re})=>{
+      const r = new RegExp(re.source, re.flags);
+      let m;
+      while ((m = r.exec(text)) !== null) {
+        const val = m[0].trim();
+        if (type === 'DOMAIN' && [...found.values()].some(e=>e.entity_type==='URL'&&e.value.includes(val))) continue;
+        if (found.has(val)) { found.get(val).count++; }
+        else { found.set(val, { id:uid(), value:val, entity_type:type, confidence: type==='CRYPTO_WALLET'?0.98:1.0, count:1 }); }
+      }
+    });
+
+    entities = Array.from(found.values());
+    renderBadges();
+    updateStats();
+    initGraphNodes();
+    renderGrid();
+
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>立即自動提取實體`;
+
+    showToast(`🎉 成功提取 ${entities.length} 個 OSINT 實體標籤！`);
+  }, 280);
+}
+
+function updateCharCount() {
+  document.getElementById('char-count').textContent = document.getElementById('intel-textarea').value.length + ' 字元';
+}
+
+// =====================================================================
+// BADGES RENDER
+// =====================================================================
+const BADGE_CLASS = { IP:'badge-ip', EMAIL:'badge-email', DOMAIN:'badge-domain', URL:'badge-url', CRYPTO_WALLET:'badge-crypto' };
+const BADGE_ICON  = {
+  IP:    `<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>`,
+  EMAIL: `<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`,
+  DOMAIN:`<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+  URL:   `<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+  CRYPTO_WALLET:`<svg class="badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`
+};
+
+function renderBadges() {
+  const c = document.getElementById('badges-container');
+  const copyAllBtn = document.getElementById('copy-all-btn');
+  const exportBtn  = document.getElementById('export-btn');
+
+  if (entities.length === 0) {
+    c.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><p>尚無提取的實體</p><p style="font-size:11px;color:var(--text-dim)">請在左側輸入文字並點擊「自動提取」</p></div>`;
+    copyAllBtn.style.display = 'none';
+    exportBtn.style.display  = 'none';
+    return;
+  }
+
+  copyAllBtn.style.display = 'flex';
+  exportBtn.style.display  = 'flex';
+
+  c.innerHTML = entities.map(e => `
+    <div class="entity-badge ${BADGE_CLASS[e.entity_type]||'badge-default'}" id="badge-${e.id}">
+      ${BADGE_ICON[e.entity_type]||''}
+      <span class="badge-val" title="點擊線上編輯" onclick="startBadgeEdit('${e.id}')">${escHtml(e.value)}</span>
+      <span class="badge-type-tag">${e.entity_type}${e.count>1?` (${e.count})`:''}</span>
+      <div class="badge-action-group">
+        <button class="badge-icon-btn" title="複製此實體" onclick="copySingle('${e.id}')">
+          <svg id="copy-icon-${e.id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button class="badge-icon-btn" title="線上編輯" onclick="startBadgeEdit('${e.id}')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="badge-icon-btn danger" title="刪除此實體" onclick="deleteEntity('${e.id}')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function copySingle(id) {
+  const e = entities.find(x=>x.id===id);
+  if (!e) return;
+  navigator.clipboard.writeText(e.value).then(()=>{
+    const icon = document.getElementById(`copy-icon-${id}`);
+    if (icon) { icon.innerHTML = `<polyline points="20 6 9 17 4 12" stroke="#10b981" stroke-width="2" fill="none"/>`; }
+    showToast(`📋 已複製: ${e.value}`);
+    setTimeout(()=>{ if(icon) icon.innerHTML = `<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`; }, 1200);
+  });
+}
+
+function copyAllEntities() {
+  const text = entities.map(e=>`${e.entity_type}: ${e.value}`).join('\n');
+  copyText(text, `全部 ${entities.length} 個實體`);
+}
+
+function startBadgeEdit(id) {
+  const e = entities.find(x=>x.id===id);
+  if (!e) return;
+  const badge = document.getElementById(`badge-${e.id}`);
+  if (!badge) return;
+  const valSpan = badge.querySelector('.badge-val');
+  if (!valSpan) return;
+  valSpan.innerHTML = `<input class="badge-edit-input" value="${escHtml(e.value)}" onkeydown="if(event.key==='Enter')saveBadgeEdit('${id}',this.value);if(event.key==='Escape')renderBadges();" onblur="saveBadgeEdit('${id}',this.value)" autofocus />`;
+  badge.querySelector('.badge-edit-input')?.focus();
+}
+
+function saveBadgeEdit(id, newVal) {
+  const e = entities.find(x=>x.id===id);
+  if (e && newVal.trim()) { e.value = newVal.trim(); }
+  renderBadges();
+  updateStats();
+}
+
+function deleteEntity(id) {
+  entities = entities.filter(e=>e.id!==id);
+  renderBadges();
+  updateStats();
+  initGraphNodes();
+  renderGrid();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify({tlpRating:currentTLP, entities}, null, 2)], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), {href:url, download:`osint_${Date.now()}.json`});
+  a.click(); URL.revokeObjectURL(url);
+  showToast('💾 JSON 檔案已匯出');
+}
+
+// =====================================================================
+// DATA GRID
+// =====================================================================
+function renderGrid() {
+  const q    = (document.getElementById('grid-search')?.value||'').toLowerCase();
+  const type = document.getElementById('grid-type-filter')?.value||'ALL';
+  const list = entities.filter(e=>(type==='ALL'||e.entity_type===type)&&e.value.toLowerCase().includes(q));
+  const tbody = document.getElementById('grid-tbody');
+  document.getElementById('grid-count-label').textContent = `${list.length} / ${entities.length}`;
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);">尚無相符的情報實體資料</td></tr>`;
+    return;
+  }
+
+  const tlpStyle = {'TLP:WHITE':'background:#e2e8f0;color:#0f172a','TLP:GREEN':'background:rgba(16,185,129,.1);color:#10b981;border:1px solid rgba(16,185,129,.3)','TLP:AMBER':'background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.3)','TLP:RED':'background:rgba(244,63,94,.1);color:#f43f5e;border:1px solid rgba(244,63,94,.3)'}[currentTLP]||'';
+
+  tbody.innerHTML = list.map(e=>`
+    <tr>
+      <td class="td-value">
+        ${editingRowId===e.id
+          ? `<input class="td-edit-input" id="row-edit-${e.id}" value="${escHtml(e.value)}" onkeydown="if(event.key==='Enter')saveRowEdit('${e.id}');if(event.key==='Escape'){editingRowId=null;renderGrid();}" />`
+          : escHtml(e.value)}
+      </td>
+      <td><span class="type-pill">${e.entity_type}</span></td>
+      <td style="font-weight:700">${e.count}</td>
+      <td class="conf-bar"><span class="conf-val">${(e.confidence*100).toFixed(0)}%</span></td>
+      <td><span class="tlp-pill" style="${tlpStyle}">${currentTLP}</span></td>
+      <td>
+        <div class="td-actions">
+          <button class="icon-btn" title="複製" onclick="copyText('${e.value.replace(/'/g,"\\'")}','${e.entity_type} 值')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          ${editingRowId===e.id
+            ? `<button class="icon-btn success" onclick="saveRowEdit('${e.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></button>`
+            : `<button class="icon-btn" title="編輯" onclick="editingRowId='${e.id}';renderGrid();document.getElementById('row-edit-${e.id}')?.focus()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>`}
+          <button class="icon-btn danger" title="刪除" onclick="deleteEntity('${e.id}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function saveRowEdit(id) {
+  const input = document.getElementById(`row-edit-${id}`);
+  if (input && input.value.trim()) {
+    const e = entities.find(x=>x.id===id);
+    if (e) e.value = input.value.trim();
+  }
+  editingRowId = null;
+  renderGrid(); renderBadges(); updateStats();
+}
+
+function exportCSV() {
+  const header = 'Entity Value,Type,Count,Confidence,TLP Rating';
+  const rows   = entities.map(e=>`"${e.value}",${e.entity_type},${e.count},${(e.confidence*100).toFixed(0)}%,${currentTLP}`);
+  const csv    = [header, ...rows].join('\n');
+  const blob   = new Blob([csv], {type:'text/csv'});
+  const url    = URL.createObjectURL(blob);
+  const a      = Object.assign(document.createElement('a'), {href:url, download:`osint_entities_${Date.now()}.csv`});
+  a.click(); URL.revokeObjectURL(url);
+  showToast('💾 CSV 檔案已匯出');
+}
+
+// =====================================================================
+// KNOWLEDGE GRAPH (HTML5 Canvas)
+// =====================================================================
+const NODE_COLORS = { IP:'#22d3ee', EMAIL:'#c084fc', DOMAIN:'#34d399', URL:'#fbbf24', CRYPTO_WALLET:'#fb7185' };
+
+function initGraphNodes() {
+  const canvas = document.getElementById('graph-canvas');
+  const W = canvas.parentElement.offsetWidth;
+  canvas.width = W;
+  const H = 440;
+  graphNodes = entities.map((e,i)=>{
+    const angle = (i/entities.length)*2*Math.PI;
+    const r = 150 + Math.random()*80;
+    return { id:e.id, x:W/2+Math.cos(angle)*r, y:H/2+Math.sin(angle)*r, vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4, entity:e };
+  });
+}
+
+function setGraphFilter(type, btn) {
+  graphFilter = type;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function renderGraph() {
+  if (currentTab !== 'graph') return;
+  const canvas = document.getElementById('graph-canvas');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#050810';
+  ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle = '#1e2d42'; ctx.lineWidth = .5;
+  for (let x=0;x<W;x+=36){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for (let y=0;y<H;y+=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  const active = graphFilter==='ALL' ? graphNodes : graphNodes.filter(n=>n.entity.entity_type===graphFilter);
+
+  // Edges
+  for (let i=0;i<active.length;i++) {
+    for (let j=i+1;j<active.length;j++) {
+      const a=active[i], b=active[j];
+      const dx=b.x-a.x, dy=b.y-a.y, dist=Math.sqrt(dx*dx+dy*dy);
+      if (dist<240) {
+        const isHi = selectedNode && (selectedNode.id===a.id||selectedNode.id===b.id);
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle = isHi ? '#06b6d4' : 'rgba(30,45,66,.5)';
+        ctx.lineWidth   = isHi ? 2 : 1;
+        ctx.setLineDash(isHi ? [4,4] : []);
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+  }
+
+  // Nodes
+  active.forEach(node=>{
+    const color   = NODE_COLORS[node.entity.entity_type]||'#94a3b8';
+    const isSel   = selectedNode?.id === node.id;
+    const radius  = isSel ? 12 : 8;
+    const glowR   = isSel ? 22 : 15;
+    ctx.beginPath(); ctx.arc(node.x,node.y,glowR,0,Math.PI*2);
+    ctx.fillStyle = color+(isSel?'44':'1a'); ctx.fill();
+    ctx.beginPath(); ctx.arc(node.x,node.y,radius,0,Math.PI*2);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = isSel?'#ffffff':'#060a12'; ctx.lineWidth = isSel?2.5:1.5; ctx.stroke();
+
+    // Label
+    const label  = node.entity.value.length>22 ? node.entity.value.slice(0,20)+'…' : node.entity.value;
+    ctx.font     = `${isSel?'bold 12':'10'}px "Fira Code",monospace`;
+    ctx.fillStyle= isSel?'#ffffff':'#94a3b8'; ctx.textAlign='center';
+    ctx.fillText(label, node.x, node.y + glowR + 13);
+  });
+
+  document.getElementById('node-count-label').textContent = `${active.length} 節點`;
+  requestAnimationFrame(renderGraph);
+}
+
+document.getElementById('graph-canvas').addEventListener('click', e=>{
+  const rect = e.target.getBoundingClientRect();
+  const mx   = e.clientX - rect.left;
+  const my   = e.clientY - rect.top;
+  const hit  = graphNodes.find(n=>{ const dx=n.x-mx,dy=n.y-my; return dx*dx+dy*dy<=400; });
+  selectedNode = hit || null;
+  if (hit) showNodeDetail(hit.entity);
+  else     closeNodeDetail();
+});
+
+function showNodeDetail(entity) {
+  const rels = entities.length > 1 ? entities.length - 1 : 0;
+  document.getElementById('detail-val').textContent   = entity.value;
+  document.getElementById('detail-type').textContent  = entity.entity_type;
+  document.getElementById('detail-count').textContent = entity.count;
+  document.getElementById('detail-conf').textContent  = (entity.confidence*100).toFixed(0)+'%';
+  document.getElementById('detail-rels').textContent  = rels + ' 個';
+  document.getElementById('node-detail').classList.add('show');
+}
+function closeNodeDetail() {
+  selectedNode = null;
+  document.getElementById('node-detail').classList.remove('show');
+}
+
+// =====================================================================
+// DEV TOOLS
+// =====================================================================
+function updateDevCounts() {
+  const counts = { IP:0, EMAIL:0, DOMAIN:0, URL:0, CRYPTO_WALLET:0 };
+  entities.forEach(e=>{ if (counts[e.entity_type]!==undefined) counts[e.entity_type]++; });
+  document.getElementById('dev-ip-count').textContent     = counts.IP;
+  document.getElementById('dev-email-count').textContent  = counts.EMAIL;
+  document.getElementById('dev-domain-count').textContent = counts.DOMAIN;
+  document.getElementById('dev-url-count').textContent    = counts.URL;
+  document.getElementById('dev-crypto-count').textContent = counts.CRYPTO_WALLET;
+}
+
+function devCopyByType(type) {
+  const list = entities.filter(e=>e.entity_type===type).map(e=>e.value);
+  if (list.length===0) { showToast(`⚠️ 尚無 ${type} 類型的實體可複製`); return; }
+  copyText(list.join('\n'), `${type} 列表 (${list.length}個)`);
+}
+
+function devCopyPythonDict() {
+  const groups = {};
+  ['IP','EMAIL','DOMAIN','URL','CRYPTO_WALLET'].forEach(t=>{
+    groups[t.toLowerCase()] = entities.filter(e=>e.entity_type===t).map(e=>e.value);
+  });
+  const code = `# OSINT Extracted Entities — TLP: ${currentTLP}
+osint_data = {
+    "tlp_rating": "${currentTLP}",
+    "entities": {
+${Object.entries(groups).map(([k,v])=>`        "${k}": ${JSON.stringify(v)}`).join(',\n')}
+    }
+}`;
+  copyText(code, 'Python 字典程式碼');
+}
+
+function setSnippet(type, btn) {
+  currentSnippet = type;
+  document.querySelectorAll('.snippet-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  updateSnippetContent();
+}
+
+function updateSnippetContent() {
+  const el = document.getElementById('snippet-content');
+  if (!el) return;
+  el.textContent = getSnippet(currentSnippet);
+}
+
+function getSnippet(type) {
+  const vals = entities.map(e=>e.value);
+  const sample = vals.slice(0,3).join('\n');
+
+  if (type==='python') return `import requests
+
+# ============================================================
+# OSINT 情報中台 API - Python requests 串接範例
+# Backend: http://localhost:8000
+# ============================================================
+API_BASE = "http://localhost:8000"
+
+# 1. 上傳原始情報文字，自動提取實體
+def upload_intel(text_content: str, tlp_rating: str = "${currentTLP}"):
+    response = requests.post(
+        f"{API_BASE}/api/v1/upload",
+        data={
+            "source_name": "Python Dev Script",
+            "tlp_rating": tlp_rating,
+            "uploader": "analyst_dev",
+            "text_content": text_content
+        }
+    )
+    return response.json()
+
+# 2. 取得全域關聯圖譜 JSON (Nodes & Edges)
+def get_graph():
+    return requests.get(f"{API_BASE}/api/v1/graph").json()
+
+# ====== 使用範例 ======
+result = upload_intel("""${sample}""")
+print("Extracted Entities:", result["extracted_entities"])
+print("Relationships:", result["relationships"])
+
+graph = get_graph()
+print("Graph Nodes:", graph["nodes"])
+print("Graph Edges:", graph["edges"])`;
+
+  if (type==='js') return `// ============================================================
+// OSINT 情報中台 API - JavaScript / Node.js fetch 串接範例
+// ============================================================
+const API_BASE = "http://localhost:8000";
+
+// 1. 上傳情報文字並取得提取結果
+async function uploadIntel(textContent, tlpRating = "${currentTLP}") {
+  const response = await fetch(\`\${API_BASE}/api/v1/upload\`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      source_name: "JS Dev Frontend",
+      tlp_rating: tlpRating,
+      uploader: "analyst_dev",
+      text_content: textContent
+    })
+  });
+  return response.json();
+}
+
+// 2. 取得關聯圖譜數據
+async function getGraph(minWeight = 1) {
+  const res = await fetch(\`\${API_BASE}/api/v1/graph?min_weight=\${minWeight}\`);
+  return res.json();
+}
+
+// ====== 使用範例 ======
+const result = await uploadIntel(\`${sample}\`);
+console.log("Entities:", result.extracted_entities);
+
+const graph = await getGraph();
+console.log("Nodes:", graph.nodes);
+console.log("Edges:", graph.edges);`;
+
+  if (type==='curl') return `# ============================================================
+# OSINT 情報中台 API - cURL Command 串接範例
+# 可直接在 Terminal / CMD / PowerShell 執行
+# ============================================================
+
+# 1. 上傳情報文字並自動提取實體
+curl -X POST "http://localhost:8000/api/v1/upload" \\
+  -H "Content-Type: application/x-www-form-urlencoded" \\
+  -d "source_name=cURL_Dev_Test" \\
+  -d "tlp_rating=${currentTLP}" \\
+  -d "uploader=analyst_dev" \\
+  -d "text_content=${encodeURIComponent(sample)}"
+
+# 2. 取得全域關聯圖譜 (Nodes & Edges JSON)
+curl -X GET "http://localhost:8000/api/v1/graph?min_weight=1"
+
+# 3. 查看 API 互動文件 (Swagger UI)
+# 瀏覽器打開：http://localhost:8000/docs`;
+
+  if (type==='stix') return JSON.stringify({
+    type: "bundle",
+    id: `bundle--${uid()}`,
+    spec_version: "2.1",
+    created: new Date().toISOString(),
+    objects: entities.map(e=>({
+      type: "indicator",
+      spec_version: "2.1",
+      id: `indicator--${uid()}`,
+      name: e.entity_type + ": " + e.value,
+      pattern: `[${e.entity_type.toLowerCase()}:value = '${e.value}']`,
+      pattern_type: "stix",
+      valid_from: new Date().toISOString(),
+      labels: ["malicious-activity"],
+      confidence: Math.round(e.confidence * 100)
+    }))
+  }, null, 2);
+
+  return '';
+}
+
+function copySnippet() {
+  const content = document.getElementById('snippet-content')?.textContent;
+  if (content) copyText(content, `${currentSnippet.toUpperCase()} 代碼片段`);
+}
+
+// =====================================================================
+// API DOCS LINK
+// =====================================================================
+function openApiDocs() {
+  window.open(`${API_BASE}/docs`, '_blank');
+}
+
+// =====================================================================
+// INIT
+// =====================================================================
+updateStats();
+renderBadges();
+renderGrid();
+</script>
+</body>
+</html>
